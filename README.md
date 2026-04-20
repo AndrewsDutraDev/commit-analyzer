@@ -1,36 +1,61 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CommitIQ (DevFlow Coach)
 
-## Getting Started
+CommitIQ e uma plataforma de analise de commits e metricas de desenvolvimento, projetada para fornecer insights sobre a fluidez do workflow de engenharia.
 
-First, run the development server:
+## Stack
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- **Next.js 16** (App Router)
+- **React 19**
+- **TypeScript**
+- **Tailwind CSS** + **shadcn/ui**
+- **Prisma 7**
+- **PostgreSQL** ou **Prisma Accelerate / Prisma Postgres**
+- **next-auth v4** com login GitHub
+- Deploy preferencial em **Vercel**
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Como rodar localmente
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Instale as dependencias:
+   ```bash
+   npm install
+   ```
+2. Crie o arquivo `.env` na raiz com base em `.env.example`:
+   ```env
+   DATABASE_URL="postgresql://user:password@localhost:5432/commit_iq?schema=public"
+   AUTH_SECRET="um_secret_com_boa_entropia"
+   AUTH_GITHUB_ID="client_id_do_github_oauth_app"
+   AUTH_GITHUB_SECRET="client_secret_do_github_oauth_app"
+   ```
+3. Gere o Prisma Client:
+   ```bash
+   npm exec prisma generate
+   ```
+4. Sincronize o schema com o banco:
+   ```bash
+   npm exec prisma db push
+   ```
+5. Inicie o servidor:
+   ```bash
+   npm run dev
+   ```
+6. Acesse `http://localhost:3000`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Notas de ambiente
 
-## Learn More
+- Com **Prisma 7**, a URL do banco fica em `prisma.config.ts`; o `schema.prisma` nao deve mais declarar `datasource.url`.
+- O projeto aceita dois formatos de `DATABASE_URL`:
+  - `postgresql://` ou `postgres://` para conexao direta via `@prisma/adapter-pg`
+  - `prisma://` ou `prisma+postgres://` para Prisma Accelerate / Prisma Postgres
+- Se as variaveis `AUTH_GITHUB_ID` e `AUTH_GITHUB_SECRET` nao estiverem definidas, a home continua carregando, mas o login com GitHub fica desabilitado.
 
-To learn more about Next.js, take a look at the following resources:
+## Deploy na Vercel
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Suba o codigo para o GitHub.
+2. Importe o repositorio na [Vercel](https://vercel.com/new).
+3. Configure as variaveis de ambiente de producao.
+4. Garanta que o build execute `npm exec prisma generate` antes do `next build` se o ambiente nao fizer isso automaticamente.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Limitacoes do MVP
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- A rota `/api/analyze` processa ate `100` commits de forma sincrona.
+- Em projetos grandes, o ideal e mover essa analise para background jobs.

@@ -1,0 +1,140 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id            String       @id @default(cuid())
+  name          String?
+  email         String?      @unique
+  emailVerified DateTime?
+  image         String?
+  githubId      String?      @unique
+  accounts      Account[]
+  sessions      Session[]
+  repositories  Repository[]
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Repository {
+  id             String     @id @default(cuid())
+  githubRepoId   Int        @unique // ID from GitHub
+  owner          String
+  name           String
+  fullName       String     @unique
+  private        Boolean    @default(false)
+  defaultBranch  String     @default("main")
+  lastAnalyzedAt DateTime?
+  userId         String
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analyses       Analysis[]
+  commits        Commit[]
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+}
+
+model Analysis {
+  id           String       @id @default(cuid())
+  repositoryId String
+  repository   Repository   @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  status       String       // "pending", "processing", "completed", "failed"
+  score        Int?
+  totalCommits Int          @default(0)
+  totalAuthors Int          @default(0)
+  startedAt    DateTime     @default(now())
+  completedAt  DateTime?
+  errorMessage String?
+  summary      String?      @db.Text
+  commits      Commit[]
+  insights     Insight[]
+  fileChanges  FileChange[]
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+}
+
+model Commit {
+  id               String       @id @default(cuid())
+  githubCommitSha  String
+  analysisId       String
+  analysis         Analysis     @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  repositoryId     String
+  repository       Repository   @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  authorName       String
+  authorEmail      String
+  message          String       @db.Text
+  committedAt      DateTime
+  additions        Int          @default(0)
+  deletions        Int          @default(0)
+  changedFilesCount Int         @default(0)
+  branch           String?
+  isMergeCommit    Boolean      @default(false)
+  fileChanges      FileChange[]
+  createdAt        DateTime     @default(now())
+  
+  @@unique([githubCommitSha, analysisId]) // To avoid duplicate commits in same analysis
+}
+
+model FileChange {
+  id           String   @id @default(cuid())
+  analysisId   String
+  analysis     Analysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  repositoryId String
+  commitId     String
+  commit       Commit   @relation(fields: [commitId], references: [id], onDelete: Cascade)
+  filePath     String   @db.Text
+  additions    Int      @default(0)
+  deletions    Int      @default(0)
+  changes      Int      @default(0)
+  status       String   // "added", "modified", "removed", "renamed"
+}
+
+model Insight {
+  id             String   @id @default(cuid())
+  analysisId     String
+  analysis       Analysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  type           String   // e.g. "LARGE_COMMIT", "GENERIC_MESSAGE", "HIGH_CHURN"
+  title          String
+  description    String   @db.Text
+  severity       String   // "low", "medium", "high"
+  recommendation String   @db.Text
+  createdAt      DateTime @default(now())
+}
